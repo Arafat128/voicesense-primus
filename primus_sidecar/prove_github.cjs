@@ -38,7 +38,7 @@ async function main() {
   const zkTLS = new PrimusCoreTLS();
   await zkTLS.init(appId, appSecret);
   const request = {
-    url: "https://api.github.com/repos/Arafat128/VoiceSense-PD",
+    url: "https://api.github.com/repos/" + (process.env.PRIMUS_GITHUB_REPO || "Arafat128/voicesense-primus"),
     method: "GET",
     header: { "User-Agent": "VoiceSense-PD-primus-sidecar" },
     body: "",

@@ -218,8 +218,51 @@ def test_parse_bind_and_onchain_structure() -> None:
     assert enrollment_unlocks_app(merge_enrollment(None, orec)) is False
 
 
+
+def test_bridge_security_and_health() -> None:
+    import http.client
+    import threading
+    from http.server import ThreadingHTTPServer
+    from src.extension_bridge import _Handler
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/health", headers={"Origin": "http://localhost:8502"})
+        resp = conn.getresponse()
+        body = json.loads(resp.read().decode("utf-8"))
+        assert resp.status == 200 and body.get("ok") is True
+        assert resp.getheader("Access-Control-Allow-Origin") == "http://localhost:8502"
+
+        conn.request("GET", "/health", headers={"Origin": "https://evil.example"})
+        resp2 = conn.getresponse()
+        resp2.read()
+        assert resp2.getheader("Access-Control-Allow-Origin") is None
+
+        conn.request("POST", "/submit", body=b"{}", headers={"Content-Length": str(600 * 1024)})
+        resp3 = conn.getresponse()
+        resp3.read()
+        assert resp3.status == 413
+        conn.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_reports_have_no_local_paths() -> None:
+    for path in (ROOT / "reports").glob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        for bad in ("D:\\", "C:\\", "fugu", "grock"):
+            assert bad not in text, f"Local path token {bad!r} found in {path.name}"
+
+
 if __name__ == "__main__":
     test_isolated_store()
     test_provenance_and_stamp()
     test_parse_bind_and_onchain_structure()
+    test_bridge_security_and_health()
+    test_reports_have_no_local_paths()
     print("primus layers OK")

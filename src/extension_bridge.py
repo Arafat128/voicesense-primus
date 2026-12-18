@@ -15,6 +15,16 @@ RESULT_PATH = ENROLLMENT_DIR / "extension_result.json"
 LAST_RESULT_PATH = ENROLLMENT_DIR / "last_extension_result.json"
 LAST_FOLLOW_LOG_PATH = ENROLLMENT_DIR / "last_follow_log.json"
 PORT = 8765
+MAX_SUBMIT_BYTES = 512 * 1024
+
+ALLOWED_ORIGINS = frozenset({
+    f"http://127.0.0.1:{PORT}",
+    f"http://localhost:{PORT}",
+    "http://127.0.0.1:8502",
+    "http://localhost:8502",
+    "http://127.0.0.1:8501",
+    "http://localhost:8501",
+})
 
 _lock = threading.Lock()
 _started = False
@@ -28,9 +38,12 @@ class _Handler(SimpleHTTPRequestHandler):
         return
 
     def _cors(self) -> None:
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def _send_json(self, payload: Any, status: int = 200) -> None:
         raw = json.dumps(payload).encode("utf-8")
@@ -48,6 +61,9 @@ class _Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
+        if path == "/health":
+            self._send_json({"ok": True, "service": "voicesense-primus-bridge"})
+            return
         if path in ("/prove-config.json", "/prove-config"):
             if CONFIG_PATH.exists():
                 self._send_json(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
@@ -67,11 +83,18 @@ class _Handler(SimpleHTTPRequestHandler):
         if path != "/submit":
             self.send_error(404)
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._send_json({"ok": False, "error": "invalid content-length"}, 400)
+            return
+        if length < 0 or length > MAX_SUBMIT_BYTES:
+            self._send_json({"ok": False, "error": "payload too large"}, 413)
+            return
         body = self.rfile.read(length)
         try:
             payload = json.loads(body.decode("utf-8"))
-        except json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_json({"ok": False, "error": "invalid json"}, 400)
             return
         ENROLLMENT_DIR.mkdir(parents=True, exist_ok=True)

@@ -21,7 +21,7 @@ def _resolve_live_artifact(raw: Any, default_model: Optional[str] = None) -> Pat
     Resolve a live-audio joblib path.
 
     Training used to store absolute paths from another machine
-    (e.g. D:\\fugu\\Thesis\\pd_screening\\models\\...). Prefer the filename
+    (e.g. /path/to/models/...). Prefer the filename
     inside this project's models/ directory.
     """
     candidates = []

@@ -36,7 +36,7 @@
         "cv_f1_mean": 0.8992500111807512,
         "cv_f1_std": 0.08140523991115915
       },
-      "artifact": "D:\\fugu\\Thesis\\pd_screening\\models\\live_audio_italian__random_forest.joblib",
+      "artifact": "models/live_audio_italian__random_forest.joblib",
       "top_features": [
         {
           "feature": "praat_hnr",
@@ -121,7 +121,7 @@
         "cv_f1_mean": 0.9154144335456905,
         "cv_f1_std": 0.04618984279471019
       },
-      "artifact": "D:\\fugu\\Thesis\\pd_screening\\models\\live_audio_italian__svm_rbf.joblib",
+      "artifact": "models/live_audio_italian__svm_rbf.joblib",
       "top_features": []
     }
   },
